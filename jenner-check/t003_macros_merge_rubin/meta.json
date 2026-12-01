@@ -1,0 +1,7 @@
+{
+  "bundle": "t003_macros_merge_rubin",
+  "source_file": "combine_CIF_macros.sas",
+  "source_blob_sha": "1941a7793ed20b9df5178499642155349c2560e4",
+  "source_commit": "263ace7a5f7740b74490a534ef31d11a43427bb8",
+  "notes": "The unedited %merge and %rubin macros called on a small mock per-imputation estimates dataset (20 imputations)."
+}

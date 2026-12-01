@@ -1,0 +1,16 @@
+                                                   The Jenner System               17:30 Tuesday, December 1, 2026     1
+
+                                                   The FREQ Procedure
+
+                                                                     Cumulative    Cumulative
+                          cause_complete    Frequency     Percent     Frequency      Percent
+                          -------------------------------------------------------------------
+                                       1          38       63.33            38        63.33
+                                       2          22       36.67            60       100.00
+
+                                                                 Cumulative    Cumulative
+                               cause    Frequency     Percent     Frequency      Percent
+                               ----------------------------------------------------------
+                                   .          17       28.33            17        28.33
+                                   1          29       48.33            46        76.67
+                                   2          14       23.33            60       100.00

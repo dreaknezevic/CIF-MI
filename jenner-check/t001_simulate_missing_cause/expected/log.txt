@@ -1,0 +1,77 @@
+1          options obs=100; /* cap input rows for the captured run */
+NOTE: Option OBS changed to 100.
+2
+3
+4          *************************************************************;
+5          *** Generate competing risks data with missing event type ;
+6
+7          data data; do ID=1 to 400; output; end; run;
+NOTE: DATA WORK.DATA
+
+
+NOTE: The data set WORK.DATA has 400 observations and 1 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+8
+9          data data; set data;
+10          *call streaminit(12345678);
+11          covar = rand('bernoulli',0.5)+1;
+12
+13          if covar=1 then do;
+14           T1 = rand('weibull', 0.7, 11);
+15           T2 = rand('weibull', 1.3, 12);
+16           C = rand('weibull', 1, 7);
+17          end;
+18
+19          if covar=2 then do;
+20           T1 = rand('weibull', 1, 11);
+21           T2 = rand('weibull', 1, 12);
+22           C = rand('weibull', 1, 7);
+23          end;
+24
+25          years = min(T1, T2, C);
+26          if years=T1 then cause_complete=1; *event of interest ;
+27           else if years=T2 then cause_complete=2; *competing event ;
+28           else if years=C then cause_complete=0; *censor ;
+29
+30          * Impose approximately 30% missing onto event type ;
+31          if cause_complete=0 then cause=0;
+32           else cause = ifn(rand('Binomial',.3,1),.,cause_complete);
+33
+34          drop T1 T2 C;
+35         run;
+NOTE: DATA WORK.DATA
+
+
+NOTE: There were 100 observations read from the data set WORK.DATA.
+NOTE: The data set WORK.DATA has 100 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+36
+37         * Frequency of event type and missing ;
+38         proc freq data=data;
+39          where cause~=0;
+40          tables cause_complete cause / missing;
+41         run;
+NOTE: PROC FREQ
+NOTE: PROC FREQ statement used.
+42
+43         * Formats to use in display ;
+44         proc format;
+45           value covar
+46           1="Group 1"
+47           2="Group 2"
+48          ;
+49
+50          value cause
+51           1="Dead of disease"
+52           2="Dead of other causes"
+53           3="Dead of unknown causes"
+54          ;
+55         run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT covar defined (2 ranges).
+NOTE: FORMAT cause defined (3 ranges).
