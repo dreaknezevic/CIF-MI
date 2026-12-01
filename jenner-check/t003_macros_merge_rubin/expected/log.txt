@@ -1,0 +1,950 @@
+1          options obs=100; /* cap input rows for the captured run */
+NOTE: Option OBS changed to 100.
+2
+3          %macro merge(in=,out=,n_imp=);
+4
+5          data out; stop; format t best12.; run;
+6
+7          %do i=1 %to &n_imp;
+8           data cif; set &in; if n=&i; run;
+9           data cif; set cif(rename=(s=s&i var=var&i));
+10           keep t s&i var&i;
+11          run;
+12         data out; merge out cif; by t; run;
+13         %end;
+14
+15         * Carry forward survival estimates/variances where
+16           imputed DUC observation was no previously included ;
+17         %do i=1 %to &n_imp;
+18          data out(drop=s var); set out;
+19           retain s var;
+20           if s&i~=. then s=s&i;
+21           if var&i~=. then var=var&i;
+22           s&i=s;
+23           var&i=var;
+24          run;
+25         %end;
+26
+27         * remove first row of zeros ;
+28         %do i=1 %to &n_imp;
+29          data out; set out; if s&i=0 then delete; run;
+30         %end;
+31
+32         data &out; set out; format t best12.; run;
+33
+34         proc datasets nolist;
+35          delete cif out;
+36         run; quit;
+37
+38         %mend;
+39
+40         *****************************************************************;
+41         *****************************************************************;
+42
+43         %macro rubin(in=,out=,n_imp=);
+44
+45         proc iml;
+46          *reset log print;
+47          use &in; read all var{t} into time; close &in;
+48          use &in; read all var('s1':'s20') into s; close &in;
+49          use &in; read all var('var1':'var20') into var; close &in;
+50
+51          * Calculate survival curve ;
+52          Q_hat = log(-log(1-s));
+53          Q_bar = Q_hat[,+]/ncol(s);
+54          S_bar = 1-exp(-exp(Q_bar));
+55
+56          * Calculate variance, confidence limits ;
+57          temp = var/(log(1-s)#(1-s))##2;
+58          U_bar = temp[,+]/ncol(s);
+59
+60          temp = (Q_hat-Q_bar)##2;
+61          B = temp[,+] # (1/(ncol(s)-1));
+62
+63          T = U_bar+(1+1/ncol(s))#B;
+64
+65          LCL = 1-exp(-exp(Q_bar-1.96#T##(1/2)));
+66          UCL = 1-exp(-exp(Q_bar+1.96#T##(1/2)));
+67
+68          out = time || S_bar || LCL || UCL;
+69          create &out from out[colname={time S_bar LCL UCL}]; append from out;
+70         quit;
+71
+72         %mend;
+73
+74         *** Mock per-imputation CIF estimates in the shape PROC LIFETEST OUTCIF= leaves after the example's data step ;
+75         data estimates;
+76          do n=1 to 20;
+77           do t=0.5 to 2.5 by 0.5;
+78            s = min(0.9, 0.08*t + 0.004*n);
+79            var = 0.0004 + 0.00001*n;
+80            output;
+81           end;
+82          end;
+83         run;
+NOTE: DATA WORK.ESTIMATES
+
+
+NOTE: The data set WORK.ESTIMATES has 100 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+84
+85         %merge(in=estimates,out=dod_out1,n_imp=20);
+NOTE: DATA WORK.OUT
+
+NOTE: Variable t is uninitialized.
+
+NOTE: The data set WORK.OUT has 0 observations and 1 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 0 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 13 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 15 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 17 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 19 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 21 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 23 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 25 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 27 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 29 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 31 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 33 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 35 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 37 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 39 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 100 observations read from the data set WORK.ESTIMATES.
+NOTE: The data set WORK.CIF has 5 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CIF
+
+
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.CIF has 5 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: There were 5 observations read from the data set WORK.CIF.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.OUT
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.OUT has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.DOD_OUT1
+
+
+NOTE: There were 5 observations read from the data set WORK.OUT.
+NOTE: The data set WORK.DOD_OUT1 has 5 observations and 41 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC DATASETS library=WORK
+
+NOTE: Deleting WORK.CIF (memtype=DATA).
+NOTE: Deleting WORK.OUT (memtype=DATA).
+86         %rubin(in=dod_out1,out=combined_cif_dod1);
+NOTE: PROC IML 
+
+
+NOTE: PROC IML elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+87
+88         proc print data=combined_cif_dod1; run;
+NOTE: PROC PRINT data=WORK.COMBINED_CIF_DOD1
+
+NOTE: PROC PRINT completed: 5 observations printed, 4 variables
+
+NOTE: There were 5 observations read from the data set WORK.COMBINED_CIF_DOD1.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds

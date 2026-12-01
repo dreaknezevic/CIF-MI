@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-01T17:30:12.732525Z",
+  "_captured_run_id": "r_8118735d8b074deb9e5a5c08d67f66bd",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.ESTIMATES has 100 observations and 4 variables.",
+    "NOTE: The data set WORK.OUT has 0 observations and 1 variables.",
+    "NOTE: There were 100 observations read from the data set WORK.ESTIMATES.",
+    "NOTE: The data set WORK.CIF has 5 observations and 4 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

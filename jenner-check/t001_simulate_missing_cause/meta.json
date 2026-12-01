@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_simulate_missing_cause",
+  "source_file": "combine_CIF_example_code.sas",
+  "source_blob_sha": "c8355f1ebea0d559375c95d89ad74e2ef00d4e2f",
+  "source_commit": "263ace7a5f7740b74490a534ef31d11a43427bb8",
+  "notes": "Simulated competing-risks data with ~30% of event types set missing, the PROC FREQ check and the display formats; lines 1-53 unedited, row cap from the autoexec."
+}
